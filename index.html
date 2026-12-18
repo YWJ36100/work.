@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>微光索引 · LUMEN INDEX</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0e0f11;--panel:#15171a;--line:#272a30;--txt:#ece9e2;--sub:#9b978e;
+  --gold:#d8b56c;--teal:#6fb3a8;--red:#c96b5b;
+}
+body{
+  background:var(--bg);color:var(--txt);
+  font-family:"Songti SC","Noto Serif SC",Georgia,"Times New Roman",serif;
+  min-height:100vh;padding:28px 18px 60px;
+  background-image:radial-gradient(circle at 20% 0%,rgba(216,181,108,.08),transparent 45%),
+  radial-gradient(circle at 85% 15%,rgba(111,179,168,.06),transparent 40%);
+}
+.wrap{max-width:980px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:24px}
+.brand h1{font-size:26px;font-weight:600;letter-spacing:2px}
+.brand h1 span{color:var(--gold);font-style:italic;font-weight:400}
+.brand p{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--sub);letter-spacing:2px;margin-top:4px}
+.top-actions{display:flex;gap:8px}
+.btn{
+  background:transparent;border:1px solid var(--line);color:var(--txt);
+  padding:7px 12px;border-radius:999px;cursor:pointer;font-size:12px;
+  font-family:ui-monospace,Consolas,monospace;transition:.2s;
+}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn.active{border-color:var(--gold);color:var(--gold);background:rgba(216,181,108,.08)}
+.search-box{position:relative;margin-bottom:18px}
+.search-box input{
+  width:100%;padding:18px 54px 18px 20px;background:var(--panel);
+  border:1px solid var(--line);border-radius:14px;color:var(--txt);
+  font-size:16px;font-family:inherit;outline:none;transition:.2s;
+}
+.search-box input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(216,181,108,.08)}
+.search-box input::placeholder{color:#666}
+.search-ico{position:absolute;right:18px;top:50%;transform:translateY(-50%);color:var(--gold);font-family:ui-monospace,monospace;font-size:12px;pointer-events:none}
+.meta-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:16px;font-size:12px;color:var(--sub);font-family:ui-monospace,Consolas,monospace}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.chip{
+  padding:5px 11px;border-radius:999px;border:1px solid var(--line);
+  background:transparent;color:var(--sub);font-size:12px;cursor:pointer;transition:.2s;
+}
+.chip:hover{border-color:var(--teal);color:var(--teal)}
+.chip.active{background:var(--gold);border-color:var(--gold);color:#111;font-weight:600}
+.suggest-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:22px}
+.suggest-line span{font-size:11px;color:#666;font-family:ui-monospace,monospace;margin-right:4px}
+.suggest{padding:3px 8px;border-bottom:1px dashed #444;color:var(--sub);font-size:12px;cursor:pointer}
+.suggest:hover{color:var(--gold);border-color:var(--gold)}
+
+
+.results{display:grid;gap:14px}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:20px;cursor:pointer;transition:.22s;position:relative;overflow:hidden;
+}
+.card:hover{transform:translateY(-2px);border-color:#3a3f48;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.card-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.card h2{font-size:19px;font-weight:600;line-height:1.4}
+.card .en{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--sub);letter-spacing:1px;margin-top:3px}
+.cat-tag{font-family:ui-monospace,monospace;font-size:10px;color:var(--gold);border:1px solid rgba(216,181,108,.35);padding:3px 8px;border-radius:4px;white-space:nowrap}
+.card p.desc{color:#b8b4aa;font-size:14px;line-height:1.75;margin:12px 0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:11px;font-family:ui-monospace,monospace;color:var(--teal);background:rgba(111,179,168,.08);padding:3px 8px;border-radius:4px}
+.fav-btn{background:none;border:none;color:#555;font-size:16px;cursor:pointer;padding:2px 6px}
+.fav-btn.on{color:var(--gold)}
+mark{background:rgba(216,181,108,.26);color:#fff;padding:0 2px;border-radius:3px}
+.empty{padding:50px 20px;text-align:center;color:var(--sub);border:1px dashed var(--line);border-radius:14px;font-size:14px}
+.modal-mask{
+  position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;padding:20px;z-index:99;
+}
+.modal-mask.open{display:flex}
+.modal{
+  max-width:660px;width:100%;max-height:86vh;overflow:auto;
+  background:#181a1e;border:1px solid #343841;border-radius:16px;padding:26px;
+}
+.modal h2{font-size:22px;margin-bottom:4px}
+.modal .quote{margin:16px 0;padding:12px 16px;border-left:2px solid var(--gold);background:rgba(216,181,108,.06);color:#ddd8cc;font-style:italic;line-height:1.7;font-size:14px}
+.modal .note{color:#bbb;line-height:1.85;font-size:14px;margin:14px 0}
+.rel-title{font-size:12px;color:var(--sub);font-family:ui-monospace,monospace;margin:20px 0 8px}
+.rel-list{display:flex;flex-wrap:wrap;gap:8px}
+.rel-item{padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px;cursor:pointer}
+.rel-item:hover{border-color:var(--gold);color:var(--gold)}
+footer{margin-top:34px;text-align:center;font-size:11px;color:#555;font-family:ui-monospace,monospace;letter-spacing:1px}
+@media(max-width:600px){.brand h1{font-size:21px}.card{padding:16px}.card h2{font-size:17px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">
+    <h1>微光索引 <span>LUMEN INDEX</span></h1>
+    <p>CURATED SEARCH ENGINE / 30 SMALL THINGS WITH TASTE</p>
+  </div>
+  <div class="top-actions">
+    <button class="btn" id="favFilterBtn" onclick="toggleFavView()">☆ 只看收藏</button>
+    <button class="btn" onclick="lucky()">✦ 盲盒漫游</button>
+  </div>
+</header>
+
+<div class="search-box">
+  <input id="searchInput" placeholder="搜氛围、年代、导演、字体、孤独、赛博、黑胶..." autocomplete="off">
+  <div class="search-ico">/ 搜索</div>
+</div>
+
+<div class="meta-row">
+  <span id="statText">共 30 条策展记录</span>
+  <span>·</span>
+  <span>按空格分词加权匹配</span>
+  <span>·</span>
+  <span>数据本地持久化</span>
+</div>
+
+<div class="chips" id="catChips"></div>
+
+<div class="suggest-line" id="suggestLine">
+  <span>灵感词：</span>
+</div>
+
+<div class="results" id="results"></div>
+
+<footer>LUMEN INDEX · 纯前端自制搜索引擎 · 空格多词检索 / 权重排序 / 本地收藏</footer>
+</div>
+
+<div class="modal-mask" id="modalMask" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<script>
+const DATA = [
+  {id:1,title:"花样年华",en:"In the Mood for Love · 2000",cat:"影像",tags:["王家卫","旗袍","暧昧","雨夜","复古"],quote:"如果我多一张船票，你会不会跟我一起走？",desc:"潮湿的走廊、慢半拍的探戈与从未说破的情愫。它把克制拍成一种华丽的色彩密度，每一帧都像旧唱片封套。"},
+  {id:2,title:"银翼杀手2049",en:"Blade Runner 2049 · 2017",cat:"影像",tags:["赛博朋克","罗杰迪金斯","巨物","雾霾","橙灰"],quote:"你见过奇迹吗？",desc:"巨型全息广告与废墟雪原并置，用极慢的节奏讨论记忆与真实。配色几乎定义了当代科幻视觉审美。"},
+  {id:3,title:"牯岭街少年杀人事件",en:"A Brighter Summer Day · 1991",cat:"影像",tags:["杨德昌","青春","时代","长镜头","压抑"],quote:"这个世界是不会变的。",desc:"用四个小时还原一整个时代的空气压力。手电筒、校服、摇滚乐与父辈的沉默，构成残酷而清澈的少年史诗。"},
+  {id:4,title:"坂本龙一：异步",en:"async · 2017",cat:"声音",tags:["环境音乐","钢琴","实验","寂静","禅"],quote:"声音是时间的雕塑。",desc:"把钢琴当作会走音的旧物，加入雨声、铁锈与合成器残响。它不像专辑，更像一间摆满声音标本的房间。"},
+  {id:5,title:"黑胶唱片的炒豆声",en:"Vinyl Crackle",cat:"声音",tags:["模拟","温暖","怀旧","噪音","仪式感"],quote:"瑕疵本身就是温度。",desc:"数字音频消灭了底噪，也顺便消灭了等待与仪式。唱针落下那几秒的噼啪声，是模拟时代留给耳朵的签名。"},
+  {id:6,title:"4分33秒",en:"4′33″ · John Cage · 1952",cat:"声音",tags:["先锋","沉默","观念","现场","偶发"],quote:"没有真正的寂静。",desc:"作品不演奏音符，而是让听众听见空间里的咳嗽、风声与自己的呼吸。一个关于注意力的优雅玩笑。"},
+  {id:7,title:"瑞士国际主义网格",en:"Swiss Grid System",cat:"设计",tags:["排版","网格","极简","理性","包豪斯"],quote:"秩序让信息产生呼吸。",desc:"用严格的数学栅格、无衬线字体和大量留白组织画面。它看似冷静，却让复杂内容拥有令人安心的节奏。"},
+  {id:8,title:"思源宋体",en:"Source Han Serif",cat:"设计",tags:["字体","宋体","开源","印刷","东方"],quote:"横细竖粗里有时间的刻度。",desc:"把雕版印刷的笔意转译成数字曲线，既适合长文阅读，也保留了纸本时代的庄重骨架。"},
+  {id:9,title:"克莱因蓝",en:"International Klein Blue",cat:"设计",tags:["色彩","纯粹","观念","单色","法国"],quote:"蓝色开始统治。",desc:"一种被剥离了透视与叙事的绝对颜色。它把颜料变成精神空间，让观看者直接掉进没有边界的蓝里。"},
+  {id:10,title:"西扎的白色混凝土",en:"Álvaro Siza · White Concrete",cat:"建筑",tags:["极简","光线","白墙","海岸","诗意"],quote:"建筑是让光落下来的容器。",desc:"克制的白墙与斜坡屋顶，把大西洋的光切成安静的几何。没有多余装饰，只有身体尺度与阴影在移动。"},
+  {id:11,title:"安藤忠雄：光之教堂",en:"Church of the Light · 1989",cat:"建筑",tags:["清水混凝土","十字光","幽暗","神圣","极简"],quote:"光不是装饰，而是结构本身。",desc:"在极暗的盒子正面切开十字。当眼睛适应黑暗，那束光就不再是照明，而成为一种直接的安静冲击。"},
+  {id:12,title:"江南园林漏窗",en:"Garden Lattice Window",cat:"建筑",tags:["框景","借景","东方","游廊","含蓄"],quote:"一步一景，景在框外。",desc:"用花窗把山水裁成画幅，让人永远只看见局部，却因此想象更多。这是空间里的留白与欲言又止。"},
+  {id:13,title:"庄子的无用之用",en:"The Usefulness of the Useless",cat:"哲思",tags:["东方哲学","自然","逍遥","寓言","松弛"],quote:"人皆知有用之用，而莫知无用之用也。",desc:"对效率至上的温柔反叛。那些不能立刻变现的散步、发呆与阅读，往往在更长的时间里保护了人的完整性。"},
+  {id:14,title:"维特根斯坦的梯子",en:"Wittgenstein's Ladder",cat:"哲思",tags:["语言","边界","沉默","逻辑","隐喻"],quote:"对于不可言说之物，必须保持沉默。",desc:"语言是爬上屋顶的梯子，登顶之后需要把它踢开。它提醒我们：表达有边界，而边界之外仍有生活。"},
+  {id:15,title:"本雅明的灵光",en:"Aura · Walter Benjamin",cat:"哲思",tags:["机械复制","艺术","距离","原真性","怀旧"],quote:"即使在最完美的复制品中，也缺少了当下的独一无二。",desc:"当艺术可以被无限复制，观看的仪式感便消散了。这个概念至今仍在解释我们面对原作、现场与胶片时的微妙失落。"},
+  {id:16,title:"沙丘的巨物美学",en:"Dune · Monolithic Scale",cat:"科幻",tags:["巨构","荒漠","宗教感","冷峻","未来"],quote:"恐惧是思维杀手。",desc:"把飞船、建筑和人体放进极端尺度差里，制造近乎宗教建筑的压迫感。荒漠与混凝土共同构成冷酷史诗。"},
+  {id:17,title:"2001太空漫游的黑石",en:"Monolith · 2001",cat:"科幻",tags:["库布里克","极简","神秘","比例","永恒"],quote:"它的完美比例拒绝解释。",desc:"一块绝对光滑的黑色长方体，从猿人时代贯穿到星童。它不提供答案，却让整个宇宙显得像一道几何题。"},
+  {id:18,title:"特德·姜的宿命感",en:"Ted Chiang · Arrival",cat:"科幻",tags:["语言","时间","温柔","科幻短篇","环形"],quote:"即使知道结局，我仍愿意开始。",desc:"用语言学与物理概念包裹极柔软的情感内核。它不炫技，而是把科幻变成理解他人与时间的方式。"},
+  {id:19,title:"昭和珐琅咖啡壶",en:"Showa Enamel Pot",cat:"器物",tags:["日常","手作","旧物","咖啡","磨损"],quote:"用旧的东西会记住手。",desc:"边缘磕掉的一小块珐琅、微微发黄的搪瓷，比崭新商品更有时间感。器物之美往往在于被认真使用过。"},
+  {id:20,title:"模块化胶合板家具",en:"Plywood Modular Furniture",cat:"器物",tags:["功能主义","木材","轻","拼装","北欧"],quote:"结构即装饰。",desc:"把弯曲木与金属连接件暴露在外，轻巧、可拆、可迁移。它相信诚实的设计不需要伪装成别的材料。"},
+  {id:21,title:"玻璃汽水瓶的折射",en:"Glass Soda Bottle",cat:"器物",tags:["透明","夏日","光斑","廉价","记忆"],quote:"廉价材质也能捕捉夏天。",desc:"厚薄不均的绿色玻璃把阳光折成晃动的光斑。它几乎是最普通的物件，却保存了触觉、温度与口渴感。"},
+  {id:22,title:"侯孝贤的长镜头",en:"Hou Hsiao-hsien · Long Take",cat:"影像",tags:["台湾新电影","固定机位","日常","时间","克制"],quote:"摄影机只是坐在旁边看。",desc:"不急着切近人物，让环境、光线和沉默留在画面里。故事从戏剧性退后，时间本身走到前景。"},
+  {id:23,title:"原研哉的白",en:"White · Kenya Hara",cat:"设计",tags:["空","无印良品","纸","留白","东方"],quote:"白不是颜色，而是一种感受性的容器。",desc:"把空白理解为容纳想象的空间，而非未完成。它让纸的纤维、手的动作和空气都重新被看见。"},
+  {id:24,title:"粗野主义图书馆",en:"Brutalist Library",cat:"建筑",tags:["混凝土","公共空间","重量","几何","年代感"],quote:"材料不掩饰自己的重量。",desc:"裸露混凝土与强几何体量带来粗粝的力量感。它不讨好镜头，却随着光线变化显出雕塑般的庄严。"},
+  {id:25,title:"地下丝绒与波普封面",en:"The Velvet Underground & Nico",cat:"声音",tags:["摇滚","安迪沃霍尔","香蕉","实验","60年代"],quote:"最著名的香蕉。",desc:"用极简波普图像承载前卫噪音，让流行文化、艺术圈与地下音乐发生短路。封套本身已成为时代符号。"},
+  {id:26,title:"高密度城市天际线",en:"Dense Skyline",cat:"建筑",tags:["都市","夜景","密集","霓虹","秩序"],quote:"混乱在远处会变成秩序。",desc:"窗格、招牌与塔吊层层叠叠，把欲望和效率压缩进立面。远看像电路板，近看是无数具体生活。"},
+  {id:27,title:"极简主义电子封面",en:"Minimal Electronic Sleeve",cat:"声音",tags:["平面","电子乐","冷感","几何","留白"],quote:"少即是精确。",desc:"一枚小圆点、极细网格和大面积空场，让音乐在视觉上先显出冷静与空间感。克制反而增强了神秘度。"},
+  {id:28,title:"博尔赫斯的迷宫",en:"Borges · The Garden of Forking Paths",cat:"哲思",tags:["文学","时间","分叉","图书馆","无限"],quote:"时间永远分岔，通向无数的将来。",desc:"把小说写成时间结构的实验。迷宫不仅是空间隐喻，更是阅读本身：每一条句子都可能分叉出另一个宇宙。"},
+  {id:29,title:"胶片颗粒与暗部",en:"Film Grain",cat:"影像",tags:["胶片","质感","不完美","暗部","怀旧"],quote:"颗粒让光有了呼吸。",desc:"高光柔和、暗部不彻底死黑，随机颗粒像皮肤一样覆盖画面。它不追求绝对清晰，而追求可触摸的时间痕迹。"},
+  {id:30,title:"声音的负空间",en:"Negative Space in Sound",cat:"声音",tags:["混响","留白","环境","寂静","空间感"],quote:"没有声音的地方也在发声。",desc:"像建筑中的留白一样，编曲里的停顿、混响尾巴和房间底噪，决定了音乐是否有真实空间与呼吸。"}
+];
+const CATS=["全部","影像","声音","设计","建筑","哲思","科幻","器物"];
+const HOT=["孤独","赛博","极简","黑白","胶片","东方","时间","复古"];
+const FAV_KEY="lumen_favs_v1";
+const HIS_KEY="lumen_hist_v1";
+
+let curCat="全部";
+let favOnly=false;
+let query="";
+let favs=JSON.parse(localStorage.getItem(FAV_KEY)||"[]");
+let hist=JSON.parse(localStorage.getItem(HIS_KEY)||"[]");
+
+const $=id=>document.getElementById(id);
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+function hl(text,terms){
+  let out=esc(text);
+  terms.forEach(t=>{
+    if(!t)return;
+    const re=new RegExp("("+t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","gi");
+    out=out.replace(re,"<mark>$1</mark>");
+  });
+  return out;
+}
+function tokenize(q){
+  return q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+function scoreItem(item,terms){
+  if(!terms.length)return 1;
+  const title=(item.title+" "+item.en).toLowerCase();
+  const tags=item.tags.join(" ").toLowerCase();
+  const cat=item.cat.toLowerCase();
+  const desc=(item.desc+" "+item.quote).toLowerCase();
+  let score=0,hit=0;
+  terms.forEach(t=>{
+    let s=0;
+    if(title.includes(t))s+=10;
+    if(tags.includes(t))s+=6;
+    if(cat.includes(t))s+=4;
+    if(desc.includes(t))s+=2;
+    if(s>0){hit++;score+=s;}
+  });
+  return hit===terms.length?score:(hit>0?score*0.35:0);
+}
+function renderChips(){
+  $("catChips").innerHTML=CATS.map(c=>`<button class="chip ${c===curCat?"active":""}" onclick="setCat('${c}')">${c}</button>`).join("");
+}
+function renderSuggest(){
+  let html='<span>灵感词：</span>';
+  HOT.forEach(w=>{html+=`<span class="suggest" onclick="quickSearch('${w}')">${w}</span>`;});
+  if(hist.length){
+    html+='<span style="margin-left:12px">最近：</span>';
+    hist.slice(0,4).forEach(w=>{html+=`<span class="suggest" onclick="quickSearch('${esc(w)}')">${esc(w)}</span>`;});
+  }
+  $("suggestLine").innerHTML=html;
+}
+function setCat(c){curCat=c;renderChips();render();}
+function toggleFavView(){favOnly=!favOnly;$("favFilterBtn").classList.toggle("active",favOnly);render();}
+function quickSearch(w){$("searchInput").value=w;query=w;render();saveHist(w);}
+function saveHist(w){
+  w=w.trim();if(!w)return;
+  hist=[w,...hist.filter(x=>x!==w)].slice(0,8);
+  localStorage.setItem(HIS_KEY,JSON.stringify(hist));
+  renderSuggest();
+}
+function toggleFav(id,e){
+  if(e)e.stopPropagation();
+  if(favs.includes(id))favs=favs.filter(x=>x!==id);
+  else favs.push(id);
+  localStorage.setItem(FAV_KEY,JSON.stringify(favs));
+  render();
+}
+function render(){
+  const terms=tokenize(query);
+  let list=DATA.filter(d=>{
+    if(curCat!=="全部"&&d.cat!==curCat)return false;
+    if(favOnly&&!favs.includes(d.id))return false;
+    if(!terms.length)return true;
+    return scoreItem(d,terms)>0;
+  });
+  if(terms.length){
+    list.sort((a,b)=>scoreItem(b,terms)-scoreItem(a,terms));
+  }
+  $("statText").innerText=`共 ${list.length} 条策展记录${query.trim()?` · 关键词「${query.trim()}」`:""}`;
+  const box=$("results");
+  if(!list.length){
+    box.innerHTML=`<div class="empty">没有找到匹配条目。试试「孤独」「胶片」「极简」或切换分类，也可以点右上角“盲盒漫游”。</div>`;
+    return;
+  }
+  box.innerHTML=list.map(d=>{
+    const isFav=favs.includes(d.id);
+    return `<div class="card" onclick="openDetail(${d.id})">
+      <div class="card-top">
+        <div>
+          <h2>${hl(d.title,terms)}</h2>
+          <div class="en">${hl(d.en,terms)}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="cat-tag">${hl(d.cat,terms)}</span>
+          <button class="fav-btn ${isFav?"on":""}" onclick="toggleFav(${d.id},event)">${isFav?"★":"☆"}</button>
+        </div>
+      </div>
+      <p class="desc">${hl(d.desc,terms)}</p>
+      <div class="tags">${d.tags.map(t=>`<span class="tag">#${hl(t,terms)}</span>`).join("")}</div>
+    </div>`;
+  }).join("");
+}
+function openDetail(id){
+  const d=DATA.find(x=>x.id===id);
+  if(!d)return;
+  const isFav=favs.includes(d.id);
+  const rel=DATA.filter(x=>x.id!==d.id&&(x.cat===d.cat||x.tags.some(t=>d.tags.includes(t)))).slice(0,4);
+  $("modalBox").innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+      <div>
+        <h2>${esc(d.title)}</h2>
+        <div class="en" style="font-family:ui-monospace,monospace;font-size:12px;color:#888;margin-top:4px">${esc(d.en)} · ${esc(d.cat)}</div>
+      </div>
+      <button class="btn" onclick="toggleFav(${d.id});openDetail(${d.id})">${isFav?"★ 已收藏":"☆ 收藏"}</button>
+    </div>
+    <div class="quote">“${esc(d.quote)}”</div>
+    <div class="note">${esc(d.desc)}</div>
+    <div class="tags">${d.tags.map(t=>`<span class="tag" style="cursor:pointer" onclick="closeModal();quickSearch('${esc(t)}')">#${esc(t)}</span>`).join("")}</div>
+    <div class="rel-title">相关微光 / RELATED</div>
+    <div class="rel-list">
+      ${rel.map(r=>`<div class="rel-item" onclick="openDetail(${r.id})">${esc(r.title)}</div>`).join("")}
+    </div>
+    <div style="margin-top:20px;text-align:right">
+      <button class="btn" onclick="closeModal()">关闭</button>
+    </div>
+  `;
+  $("modalMask").classList.add("open");
+}
+function closeModal(){$("modalMask").classList.remove("open");}
+function lucky(){
+  const pool=favOnly?DATA.filter(d=>favs.includes(d.id)):DATA;
+  if(!pool.length)return alert("收藏夹是空的");
+  const r=pool[Math.floor(Math.random()*pool.length)];
+  openDetail(r.id);
+}
+$("searchInput").addEventListener("input",e=>{
+  query=e.target.value;
+  render();
+});
+$("searchInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter")saveHist(query);
+  if(e.key==="Escape"){$("searchInput").value="";query="";render();}
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="/"&&document.activeElement!==$("searchInput")){
+    e.preventDefault();$("searchInput").focus();
+  }
+});
+
+renderChips();
+renderSuggest();
+render();
+</script>
+</body>
+</html>
