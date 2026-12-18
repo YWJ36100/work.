@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>在线问卷构建与统计系统</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Microsoft YaHei",sans-serif; background:#f0f2f5; color:#333; padding:20px; }
+  .container { max-width:850px; margin:auto; background:#fff; padding:25px; border-radius:12px; box-shadow:0 4px 16px rgba(0,0,0,.08); }
+  h1 { text-align:center; font-size:24px; margin:0 0 20px; }
+  .tabs { display:flex; gap:10px; justify-content:center; margin-bottom:25px; }
+  .tabs button { padding:10px 22px; border:1px solid #409eff; background:#fff; color:#409eff; border-radius:6px; cursor:pointer; font-size:15px; }
+  .tabs button.active { background:#409eff; color:#fff; }
+  .panel { display:none; }
+  .panel.active { display:block; }
+  input[type="text"], select, textarea { width:100%; padding:9px 12px; margin:6px 0 12px; border:1px solid #dcdfe6; border-radius:6px; font-size:14px; font-family:inherit; }
+  button.primary { padding:9px 20px; background:#409eff; color:#fff; border:none; border-radius:6px; cursor:pointer; font-size:14px; }
+  button.danger { padding:6px 12px; background:#f56c6c; color:#fff; border:none; border-radius:4px; cursor:pointer; font-size:13px; }
+  button:hover { opacity:.9; }
+  .q-card { border:1px solid #e4e7ed; border-radius:8px; padding:15px; margin-bottom:15px; background:#fafafa; }
+  .q-card h4 { margin:0 0 10px; }
+  .option-item { display:block; padding:8px 10px; margin:6px 0; border:1px solid #dcdfe6; background:#fff; border-radius:6px; cursor:pointer; }
+  .option-item:hover { background:#ecf5ff; }
+  .bar-wrap { background:#ebeef5; height:22px; border-radius:11px; overflow:hidden; margin:4px 0 10px; }
+  .bar { height:100%; background:#409eff; color:#fff; font-size:12px; line-height:22px; padding-left:8px; white-space:nowrap; }
+  .muted { color:#888; font-size:13px; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .row > *:first-child { flex:1; }
+  .answer-item { padding:8px 12px; border-bottom:1px dashed #e4e7ed; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>在线问卷构建与收集系统</h1>
+
+  <div class="tabs">
+    <button class="active" onclick="switchTab(0, this)">1. 构建问卷</button>
+    <button onclick="switchTab(1, this)">2. 填写问卷</button>
+    <button onclick="switchTab(2, this)">3. 数据统计</button>
+  </div>
+
+  <!-- 构建问卷 -->
+  <div class="panel active" id="panel0">
+    <label>问卷标题</label>
+    <input type="text" id="surveyTitle" placeholder="请输入问卷标题">
+
+    <label>添加新题目</label>
+    <select id="qType">
+      <option value="single">单选题</option>
+      <option value="multi">多选题</option>
+    </select>
+    <input type="text" id="qTitle" placeholder="请输入题目内容">
+    <textarea id="qOptions" rows="3" placeholder="请输入选项，每行一个选项"></textarea>
+    <button class="primary" onclick="addQuestion()">添加题目</button>
+
+    <h3 style="margin-top:25px;">当前问卷题目</h3>
+    <div id="questionList"></div>
+  </div>
+
+  <!-- 填写问卷 -->
+  <div class="panel" id="panel1">
+    <h2 id="fillTitle" style="margin-top:0;"></h2>
+    <div id="fillQuestions"></div>
+    <button class="primary" onclick="submitSurvey()">提交问卷</button>
+  </div>
+
+  <!-- 数据统计 -->
+  <div class="panel" id="panel2">
+    <div class="row" style="margin-bottom:15px;">
+      <h3 style="margin:0;">统计结果</h3>
+      <button class="danger" onclick="clearResponses()">清空答卷数据</button>
+    </div>
+    <div id="statsBox"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "online_survey_system_v1";
+let state = {
+  title: "校园学习生活调查",
+  questions: [],
+  responses: []
+};
+
+// 初始化默认示例题
+function initDefault() {
+  state = {
+    title: "校园学习生活调查",
+    questions: [
+      { id: 1, type: "single", title: "你所在的年级？", options: ["大一", "大二", "大三", "大四"] },
+      { id: 2, type: "multi", title: "你常用的学习工具？（多选）", options: ["图书馆", "网课平台", "AI工具", "纸质笔记"] }
+    ],
+    responses: []
+  };
+  save();
+}
+
+function load() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try { state = JSON.parse(raw); } catch(e) { initDefault(); }
+  } else {
+    initDefault();
+  }
+}
+function save() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function switchTab(idx, btn) {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  document.querySelectorAll(".panel").forEach((p, i) => {
+    p.classList.toggle("active", i === idx);
+  });
+  if (idx === 1) renderFill();
+  if (idx === 2) renderStats();
+}
+
+// ---------- 构建问卷 ----------
+function renderBuilder() {
+  document.getElementById("surveyTitle").value = state.title;
+  const box = document.getElementById("questionList");
+  if (state.questions.length === 0) {
+    box.innerHTML = `<p class="muted">还没有题目，请在上方添加。</p>`;
+    return;
+  }
+  box.innerHTML = state.questions.map((q, i) => `
+    <div class="q-card">
+      <div class="row">
+        <h4>${i + 1}. ${escapeHtml(q.title)} <span class="muted">[${q.type === "single" ? "单选" : "多选"}]</span></h4>
+        <button class="danger" onclick="deleteQuestion(${q.id})">删除</button>
+      </div>
+      <div class="muted">选项：${q.options.map(escapeHtml).join(" / ")}</div>
+    </div>
+  `).join("");
+}
+
+function addQuestion() {
+  const title = document.getElementById("qTitle").value.trim();
+  const type = document.getElementById("qType").value;
+  const options = document.getElementById("qOptions").value.split("\n").map(s => s.trim()).filter(Boolean);
+  if (!title) return alert("请输入题目内容");
+  if (options.length < 2) return alert("至少填写两个选项，每行一个");
+
+  state.questions.push({ id: Date.now(), type, title, options });
+  document.getElementById("qTitle").value = "";
+  document.getElementById("qOptions").value = "";
+  save();
+  renderBuilder();
+}
+
+function deleteQuestion(id) {
+  if (!confirm("确定删除这道题吗？")) return;
+  state.questions = state.questions.filter(q => q.id !== id);
+  save();
+  renderBuilder();
+}
+
+document.getElementById("surveyTitle").addEventListener("input", e => {
+  state.title = e.target.value;
+  save();
+});
+
+// ---------- 填写问卷 ----------
+function renderFill() {
+  document.getElementById("fillTitle").innerText = state.title || "未命名问卷";
+  const box = document.getElementById("fillQuestions");
+  if (state.questions.length === 0) {
+    box.innerHTML = `<p class="muted">当前没有题目，请先去构建问卷。</p>`;
+    return;
+  }
+  box.innerHTML = state.questions.map((q, i) => {
+    const inputType = q.type === "single" ? "radio" : "checkbox";
+    const opts = q.options.map((opt, oi) => `
+      <label class="option-item">
+        <input type="${inputType}" name="q_${q.id}" value="${escapeHtml(opt)}"> ${escapeHtml(opt)}
+      </label>
+    `).join("");
+    return `<div class="q-card"><h4>${i + 1}. ${escapeHtml(q.title)}</h4>${opts}</div>`;
+  }).join("");
+}
+
+function submitSurvey() {
+  if (state.questions.length === 0) return alert("没有题目可提交");
+  const answers = {};
+  for (const q of state.questions) {
+    const checked = [...document.querySelectorAll(`input[name="q_${q.id}"]:checked`)].map(el => el.value);
+    if (checked.length === 0) return alert(`请回答第 ${state.questions.indexOf(q) + 1} 题`);
+    answers[q.id] = q.type === "single" ? checked[0] : checked;
+  }
+  state.responses.push({ time: new Date().toLocaleString(), answers });
+  save();
+  alert("提交成功！可到“数据统计”查看结果。");
+  document.getElementById("fillQuestions").querySelectorAll("input").forEach(el => el.checked = false);
+}
+
+// ---------- 统计 ----------
+function renderStats() {
+  const box = document.getElementById("statsBox");
+  const total = state.responses.length;
+  if (total === 0) {
+    box.innerHTML = `<p class="muted">暂无提交数据。</p>`;
+    return;
+  }
+  let html = `<p><strong>总提交份数：${total}</strong></p>`;
+  state.questions.forEach((q, i) => {
+    html += `<div class="q-card"><h4>${i + 1}. ${escapeHtml(q.title)}</h4>`;
+    if (q.type === "single") {
+      const counts = {};
+      q.options.forEach(o => counts[o] = 0);
+      state.responses.forEach(r => {
+        const val = r.answers[q.id];
+        if (val in counts) counts[val]++;
+      });
+      q.options.forEach(o => {
+        const c = counts[o];
+        const pct = total ? Math.round(c / total * 100) : 0;
+        html += `
+          <div class="muted">${escapeHtml(o)}：${c} 票（${pct}%）</div>
+          <div class="bar-wrap"><div class="bar" style="width:${pct}%">${pct ? pct + "%" : ""}</div></div>
+        `;
+      });
+    } else {
+      const counts = {};
+      q.options.forEach(o => counts[o] = 0);
+      state.responses.forEach(r => {
+        (r.answers[q.id] || []).forEach(v => { if (v in counts) counts[v]++; });
+      });
+      q.options.forEach(o => {
+        const c = counts[o];
+        const pct = total ? Math.round(c / total * 100) : 0;
+        html += `
+          <div class="muted">${escapeHtml(o)}：${c} 票（${pct}%）</div>
+          <div class="bar-wrap"><div class="bar" style="width:${pct}%">${pct ? pct + "%" : ""}</div></div>
+        `;
+      });
+    }
+    html += `</div>`;
+  });
+  box.innerHTML = html;
+}
+
+function clearResponses() {
+  if (!confirm("确定清空所有答卷数据吗？")) return;
+  state.responses = [];
+  save();
+  renderStats();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+}
+
+load();
+renderBuilder();
+</script>
+</body>
+</html>
